@@ -205,7 +205,7 @@ table.t th{background:#f6f8fc;font-size:13.5px;color:var(--muted)}
 <div id="toast"></div>
 <script>
 /* ================= ตั้งค่า ================= */
-const UI_VERSION = 'v2.1 (26 พ.ย. 69)';   // ต้องตรงกับ APP_VERSION ใน Core.gs
+const UI_VERSION = 'v2.2 (12 ธ.ค. 69)';   // ต้องตรงกับ APP_VERSION ใน Core.gs
 /* ⚙️ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments — ใช้เมื่อวางไฟล์นี้บน GitHub Pages */
 const API_URL = 'https://script.google.com/macros/s/AKfycbxNgilH1mQDQJrJ-FH1D4Wfq64LAAJV9pPVB2SOKuOr1rOOAbo4IWTh_amJlkTUU-6r/exec';
 const VIA_GAS = !!(window.google && google.script && google.script.run);
@@ -1026,7 +1026,7 @@ async function tabNotify(cfg) {
     '<label class="f">เวลาส่งสรุปรายวัน</label><select class="in" id="nHour" onchange="saveNotify()">' + hours + '</select>' +
     '<label class="f"><input type="checkbox" id="nMonthly"' + (cfg.monthlyOn ? ' checked' : '') + ' onchange="saveNotify()"> ส่งรายงานประจำเดือนเป็น PDF ทุกวันที่ 1 เวลา 07:30 น. (ภาพเฉพาะกรณีผิดปกติ)</label>' +
     '<label class="f">ลบรูป “กรณีปกติ” ที่เก่ากว่า</label><select class="in" id="nKeep" onchange="saveNotify()">' +
-    [[0, 'ไม่ลบ (เก็บทุกรูป)'], [3, '3 เดือน'], [6, '6 เดือน'], [12, '12 เดือน'], [24, '24 เดือน']].map(o => '<option value="' + o[0] + '"' + (o[0] === cfg.keepMonths ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>' +
+    [[0, 'ไม่ลบ (เก็บทุกรูป)'], [1, '1 เดือน'], [3, '3 เดือน'], [6, '6 เดือน'], [12, '12 เดือน'], [24, '24 เดือน']].map(o => '<option value="' + o[0] + '"' + (o[0] === cfg.keepMonths ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>' +
     '<div class="muted small" style="margin-top:6px">รูปผิดปกติและเหตุการณ์เก็บถาวรเสมอ · รูปที่ลบย้ายไปถังขยะ Drive กู้คืนได้ 30 วัน · ข้อมูลการตรวจในชีตยังอยู่ครบ</div>' +
     '<div class="muted small" style="margin-top:10px">เหตุระดับสูง/วิกฤตจะส่งทันทีที่ รปภ. กดส่งรายงาน (ระบบตรวจซ้ำทุก 5 นาทีเผื่อส่งไม่สำเร็จ)</div></div>' +
     '<div class="card"><h3>สถานะ</h3><table class="t"><tr><td>รายการรอแจ้งเตือน</td><td class="b">' + cfg.pending + ' รายการ</td></tr>' +
