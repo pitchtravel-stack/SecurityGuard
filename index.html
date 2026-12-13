@@ -205,7 +205,7 @@ table.t th{background:#f6f8fc;font-size:13.5px;color:var(--muted)}
 <div id="toast"></div>
 <script>
 /* ================= ตั้งค่า ================= */
-const UI_VERSION = 'v2.3 (13 ธ.ค. 69)';   // ต้องตรงกับ APP_VERSION ใน Core.gs
+const UI_VERSION = 'v2.4 (13 ธ.ค. 69)';   // ต้องตรงกับ APP_VERSION ใน Core.gs
 /* ⚙️ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments — ใช้เมื่อวางไฟล์นี้บน GitHub Pages */
 const API_URL = 'https://script.google.com/macros/s/AKfycbxNgilH1mQDQJrJ-FH1D4Wfq64LAAJV9pPVB2SOKuOr1rOOAbo4IWTh_amJlkTUU-6r/exec';
 const VIA_GAS = !!(window.google && google.script && google.script.run);
@@ -1022,7 +1022,7 @@ async function tabNotify(cfg) {
     '<label class="f"><input type="checkbox" id="nOn"' + (cfg.on ? ' checked' : '') + ' onchange="saveNotify()"> เปิดใช้งานการแจ้งเตือนอีเมล</label>' +
     '<label class="f">แจ้งทันทีเมื่อ</label><select class="in" id="nMode" onchange="saveNotify()">' +
     Object.keys(MODE_TXT).map(k => '<option value="' + k + '"' + (k === cfg.mode ? ' selected' : '') + '>' + MODE_TXT[k] + '</option>').join('') + '</select>' +
-    '<label class="f"><input type="checkbox" id="nDaily"' + (cfg.dailyOn ? ' checked' : '') + ' onchange="saveNotify()"> ส่งสรุปรายวัน (รายการผิดปกติที่เหลือ + % ความครอบคลุมของเมื่อวาน)</label>' +
+    '<label class="f"><input type="checkbox" id="nDaily"' + (cfg.dailyOn ? ' checked' : '') + ' onchange="saveNotify()"> ส่งสรุปรายวัน (รายการผิดปกติ + % ความครอบคลุมของเมื่อวาน) — ส่งเฉพาะวันที่มีเหตุผิดปกติหรือตรวจไม่ครบ 100%</label>' +
     '<label class="f">เวลาส่งสรุปรายวัน</label><select class="in" id="nHour" onchange="saveNotify()">' + hours + '</select>' +
     '<label class="f"><input type="checkbox" id="nMonthly"' + (cfg.monthlyOn ? ' checked' : '') + ' onchange="saveNotify()"> ส่งรายงานประจำเดือนเป็น PDF ทุกวันที่ 1 เวลา 07:30 น. (ภาพเฉพาะกรณีผิดปกติ)</label>' +
     '<label class="f">ลบรูป “กรณีปกติ” ที่เก่ากว่า</label><select class="in" id="nKeep" onchange="saveNotify()">' +
