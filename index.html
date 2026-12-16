@@ -205,7 +205,7 @@ table.t th{background:#f6f8fc;font-size:13.5px;color:var(--muted)}
 <div id="toast"></div>
 <script>
 /* ================= ตั้งค่า ================= */
-const UI_VERSION = 'v2.4 (13 ธ.ค. 69)';   // ต้องตรงกับ APP_VERSION ใน Core.gs
+const UI_VERSION = 'v2.5 (16 ธ.ค. 69)';   // v2.5 แก้เฉพาะหน้าเว็บ ใช้กับ Core.gs v2.4 ได้
 /* ⚙️ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments — ใช้เมื่อวางไฟล์นี้บน GitHub Pages */
 const API_URL = 'https://script.google.com/macros/s/AKfycbxNgilH1mQDQJrJ-FH1D4Wfq64LAAJV9pPVB2SOKuOr1rOOAbo4IWTh_amJlkTUU-6r/exec';
 const VIA_GAS = !!(window.google && google.script && google.script.run);
@@ -821,14 +821,18 @@ function itemMini(x) {
     '<span class="pill ' + (x.follow_status === 'แก้ไขแล้ว' ? 'ok' : 'bad') + '">' + esc(x.follow_status) + '</span></div><div class="small">' + esc(x.detail) + '</div><div class="muted small">' + thD(x.shift_date, true) + ' ' + hm(x.ts) + ' · ' + shiftName(x.shift) + ' · ' + esc(x.staff_name) + '</div></div></div>';
 }
 
+const OPEN = '__open', DONE = 'แก้ไขแล้ว';
+/** ต้นปีงบที่แล้ว (1 ต.ค.) — ตรงกับ openFrom_() ใน Core.gs */
+function openFromDate(today) { const y = +today.slice(0, 4), m = +today.slice(5, 7); return (m >= 10 ? y - 1 : y - 2) + '-10-01'; }
 async function tabAbn() {
   const today = ST.info.today;
-  if (!ST.abnF) { const f = new Date(today + 'T00:00:00Z'); f.setUTCDate(f.getUTCDate() - 29); ST.abnF = { from: f.toISOString().slice(0, 10), to: today, type: '', follow: '' }; }
+  // ค่าเริ่มต้น = รายการค้างติดตาม (ยังไม่แก้ไข) ตั้งแต่ต้นปีงบที่แล้ว ให้ตรงกับตัวเลข "รอติดตาม / ยังไม่ปิด" ในหน้าภาพรวม
+  if (!ST.abnF) ST.abnF = { from: openFromDate(today), to: today, type: '', follow: OPEN };
   const F = ST.abnF, I = ST.info;
   $('#pane').innerHTML = '<div class="pane-hd"><h2>รายการผิดปกติ & การติดตาม</h2></div>' +
     '<div class="card filters"><div><label>ตั้งแต่</label><input type="date" class="in" id="af" value="' + F.from + '"></div><div><label>ถึง</label><input type="date" class="in" id="at" value="' + F.to + '"></div>' +
     '<div><label>ประเภท</label><select class="in" id="aty"><option value="">ทั้งหมด</option><option value="patrol">ผิดปกติจากจุดตรวจ</option><option value="incident">เหตุการณ์ที่แจ้ง</option></select></div>' +
-    '<div><label>สถานะติดตาม</label><select class="in" id="afo"><option value="">ทั้งหมด</option>' + I.follow.map(f => '<option>' + f + '</option>').join('') + '</select></div>' +
+    '<div><label>สถานะติดตาม</label><select class="in" id="afo"><option value="' + OPEN + '">ยังไม่แก้ไข (ค้างติดตาม)</option><option value="">ทั้งหมด (รวมที่แก้ไขแล้ว)</option>' + I.follow.map(f => '<option>' + f + '</option>').join('') + '</select></div>' +
     '<button class="btn pri" onclick="ST.abnF={from:$(\'#af\').value,to:$(\'#at\').value,type:$(\'#aty\').value,follow:$(\'#afo\').value};loadAbn()">ค้นหา</button></div>' +
     '<div class="toolbar row sb"><span id="selInfo" class="muted">–</span><button class="btn pri" onclick="abnReport()">' + ic('file') + 'สร้างรายงานนำเสนอผู้บริหาร</button></div><div id="abnList"><div class="spin"></div></div>';
   $('#aty').value = F.type; $('#afo').value = F.follow;
@@ -836,12 +840,13 @@ async function tabAbn() {
 }
 async function loadAbn() {
   $('#abnList').innerHTML = '<div class="spin"></div>';
-  const r = await call('abnormalList', ST.abnF);
-  ST.abnItems = r.items; ST.abnSel = new Set();
+  const open = ST.abnF.follow === OPEN;
+  const r = await call('abnormalList', open ? Object.assign({}, ST.abnF, { follow: '' }) : ST.abnF);
+  ST.abnItems = open ? r.items.filter(x => x.follow_status !== DONE) : r.items; ST.abnSel = new Set();
   const I = ST.info;
-  $('#abnList').innerHTML = r.items.map(x => {
+  $('#abnList').innerHTML = ST.abnItems.map(x => {
     const n = String(x.photos || '').split(',').filter(Boolean).length;
-    return '<div class="card item"><div class="row"><input type="checkbox" style="width:20px;height:20px" onchange="selItem(\'' + x.id + '\',this.checked)">' +
+    return '<div class="card item" id="ai_' + x.id + '"><div class="row"><input type="checkbox" style="width:20px;height:20px" onchange="selItem(\'' + x.id + '\',this.checked)">' +
       '<span class="pill ' + (x.type === 'incident' ? 'warn' : 'bad') + '">' + (x.type === 'incident' ? 'เหตุการณ์' : 'จุดตรวจ') + '</span>' + (x.severity ? '<span class="pill warn">' + esc(x.severity) + '</span>' : '') +
       '<span class="muted small">' + thD(x.shift_date) + ' ' + hm(x.ts) + ' น. · ' + shiftName(x.shift) + ' · ' + esc(x.staff_name) + '</span></div>' +
       '<div class="t">' + esc(x.title) + (x.type === 'incident' ? ' <span class="muted small">@ ' + esc(x.place) + '</span>' : '') + '</div><div>' + esc(x.detail) + '</div>' +
@@ -850,15 +855,26 @@ async function loadAbn() {
       '<div class="fol"><select class="in" id="fs_' + x.id + '">' + I.follow.map(f => '<option' + (f === x.follow_status ? ' selected' : '') + '>' + f + '</option>').join('') + '</select>' +
       '<input class="in" id="fn_' + x.id + '" value="' + esc(x.follow_note || '') + '" placeholder="ข้อสั่งการ / การแก้ไข"><button class="btn soft" onclick="saveFollow(this,\'' + x.type + '\',\'' + x.id + '\')">บันทึก</button></div>' +
       (x.follow_by ? '<div class="muted small">อัปเดตโดย ' + esc(x.follow_by) + ' · ' + esc(x.follow_at) + '</div>' : '') + '</div>';
-  }).join('') || '<div class="empty">ไม่พบรายการ</div>';
+  }).join('') || '<div class="empty">' + (open ? 'ไม่มีรายการค้างติดตาม ทุกเรื่องแก้ไขแล้ว' : 'ไม่พบรายการ') + '</div>';
   selInfo();
 }
 function selItem(id, on) { on ? ST.abnSel.add(id) : ST.abnSel.delete(id); selInfo(); }
-function selInfo() { $('#selInfo').textContent = 'พบ ' + ST.abnItems.length + ' รายการ' + (ST.abnSel.size ? ' · เลือก ' + ST.abnSel.size + ' รายการสำหรับรายงาน' : ' · ไม่เลือก = รวมทุกรายการในช่วงวันที่'); }
+function selInfo() { $('#selInfo').textContent = 'พบ ' + ST.abnItems.length + ' รายการ' + (ST.abnF && ST.abnF.follow === OPEN ? 'ที่ยังไม่แก้ไข' : '') + (ST.abnSel.size ? ' · เลือก ' + ST.abnSel.size + ' รายการสำหรับรายงาน' : ' · ไม่เลือก = รวมทุกรายการในช่วงวันที่'); }
 function abnReport() { previewReport({ kind: 'abnormal', from: ST.abnF.from, to: ST.abnF.to, ids: ST.abnSel.size ? [...ST.abnSel] : (ST.abnF.type || ST.abnF.follow ? ST.abnItems.map(x => x.id) : null) }); }
 async function saveFollow(btn, type, id) {
   const it = (ST.abnItems || []).find(x => x.id === id) || {};
-  await busy(btn, async () => { await call('updateFollow', { type, id, shift_date: it.shift_date, follow_status: $('#fs_' + id).value, follow_note: $('#fn_' + id).value }); toast('บันทึกการติดตามแล้ว', 'ok'); });
+  const st = $('#fs_' + id).value;
+  let ok = false;
+  await busy(btn, async () => { await call('updateFollow', { type, id, shift_date: it.shift_date, follow_status: st, follow_note: $('#fn_' + id).value }); ok = true; toast(st === DONE && ST.abnF.follow === OPEN ? 'บันทึกแล้ว — ตัดออกจากรายการติดตาม' : 'บันทึกการติดตามแล้ว', 'ok'); });
+  if (!ok) return;
+  it.follow_status = st;
+  // แก้ไขแล้ว → เอาออกจากรายการค้างติดตามทันที (ข้อมูลยังอยู่ในชีตและรายงาน)
+  if (st === DONE && ST.abnF.follow === OPEN) {
+    ST.abnItems = ST.abnItems.filter(x => x.id !== id); ST.abnSel.delete(id);
+    const el = $('#ai_' + id); if (el) el.remove();
+    if (!ST.abnItems.length) $('#abnList').innerHTML = '<div class="empty">ไม่มีรายการค้างติดตาม ทุกเรื่องแก้ไขแล้ว</div>';
+    selInfo();
+  }
 }
 
 async function tabRep() {
