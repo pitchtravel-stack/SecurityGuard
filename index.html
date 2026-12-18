@@ -205,7 +205,7 @@ table.t th{background:#f6f8fc;font-size:13.5px;color:var(--muted)}
 <div id="toast"></div>
 <script>
 /* ================= ตั้งค่า ================= */
-const UI_VERSION = 'v2.5 (16 ธ.ค. 69)';   // v2.5 แก้เฉพาะหน้าเว็บ ใช้กับ Core.gs v2.4 ได้
+const UI_VERSION = 'v2.6 (18 ธ.ค. 69)';   // v2.6 เพิ่มแท็บ "สรุปเติมน้ำ" (ต้องใช้ Core.gs v2.6 · ส่วนอื่นใช้กับ Core.gs v2.4 ได้)
 /* ⚙️ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments — ใช้เมื่อวางไฟล์นี้บน GitHub Pages */
 const API_URL = 'https://script.google.com/macros/s/AKfycbxNgilH1mQDQJrJ-FH1D4Wfq64LAAJV9pPVB2SOKuOr1rOOAbo4IWTh_amJlkTUU-6r/exec';
 const VIA_GAS = !!(window.google && google.script && google.script.run);
@@ -756,7 +756,7 @@ async function downloadPdf(btn) {
 
 /* ================= admin / executive ================= */
 function adminTabs() {
-  const t = [['dash', 'ภาพรวม'], ['abn', 'เหตุผิดปกติ'], ['rep', 'รายงาน']];
+  const t = [['dash', 'ภาพรวม'], ['abn', 'เหตุผิดปกติ'], ['rep', 'รายงาน'], ['wsum', 'สรุปเติมน้ำ']];
   if (ST.user.role === 'admin') t.push(['staff', 'เจ้าหน้าที่'], ['dev', 'เครื่องที่อนุมัติ'], ['cp', 'จุดตรวจ'], ['water', 'จุดเติมน้ำ'], ['notify', 'แจ้งเตือน'], ['users', 'ผู้ใช้ระบบ']);
   return t;
 }
@@ -771,7 +771,7 @@ function showTab(t) {
   ST.tab = t;
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.id === 'tab_' + t));
   $('#pane').innerHTML = '<div class="spin"></div>';
-  ({ dash: tabDash, abn: tabAbn, rep: tabRep, staff: tabStaff, dev: tabDev, cp: tabCp, water: tabWater, notify: tabNotify, users: tabUsers })[t]().catch(e => { $('#pane').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+  ({ dash: tabDash, abn: tabAbn, rep: tabRep, wsum: tabWsum, staff: tabStaff, dev: tabDev, cp: tabCp, water: tabWater, notify: tabNotify, users: tabUsers })[t]().catch(e => { $('#pane').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
 }
 const STATE_TXT = { done: ['เสร็จสิ้น', ''], current: ['กำลังปฏิบัติ', 'pri'], future: ['ยังไม่ถึงเวร', ''] };
 const tone = (v) => v == null ? '' : v >= 90 ? 'ok' : v >= 70 ? 'warn' : 'bad';
@@ -885,6 +885,8 @@ async function tabRep() {
   $('#pane').innerHTML = '<div class="pane-hd"><h2>พิมพ์รายงาน (PDF)</h2></div>' +
     '<div class="card" style="margin-bottom:10px"><div class="row sb"><div><h3 style="margin:0">' + ic('file') + ' รายงานประจำเดือน</h3><div class="muted small">สรุปทั้งเดือน รายเวร รายวัน รายบุคคล จุดที่ขาดตรวจบ่อย และรายการผิดปกติพร้อมภาพ (ส่งอีเมลอัตโนมัติทุกวันที่ 1)</div></div>' +
     '<div class="row"><input type="month" class="in" style="width:auto" id="rmM" value="' + pm + '"><button class="btn pri" onclick="previewReport({kind:\'monthly\',month:$(\'#rmM\').value})">ดูตัวอย่าง / พิมพ์</button></div></div></div>' +
+    '<div class="card" style="margin-bottom:10px"><div class="row sb"><div><h3 style="margin:0">' + ic('drop') + ' สรุปการเติมน้ำรายเดือน</h3><div class="muted small">จำนวนถังน้ำที่เติมแต่ละเดือนทั้งปีงบ แยกเวรและจุดบริการ</div></div>' +
+    '<div class="row"><button class="btn line" onclick="showTab(\'wsum\')">ดูบนหน้าจอ</button><button class="btn pri" onclick="previewReport({kind:\'water\',fy:fyOf(ST.info.today)})">ดูตัวอย่าง / พิมพ์</button></div></div></div>' +
     '<div class="g3">' +
     '<div class="card"><h3>' + ic('file') + ' รายงานรายเวร</h3><label class="f">วันที่</label><input type="date" class="in" id="rsD" value="' + today + '">' +
     '<label class="f">เวร</label><select class="in" id="rsS">' + ST.info.shifts.map(s => '<option value="' + s.code + '">' + s.name + ' ' + s.label + '</option>').join('') + '</select>' +
@@ -983,6 +985,39 @@ async function saveCp(btn, id) {
 async function toggleCp(btn, id, active) {
   if (!active && !confirmInline(btn)) return;
   await busy(btn, async () => tabCp(await call('deleteCheckpoint', { cp_id: id, active })));
+}
+/* ---- สรุปการเติมน้ำรายเดือน (ปีงบ ต.ค.–ก.ย.) ---- */
+function fyOf(ymd) { const [y, m] = String(ymd).split('-').map(Number); return (m >= 10 ? y + 1 : y) + 543; }
+async function tabWsum() {
+  const fy = ST.wFy || fyOf(ST.info.today);
+  let d;
+  try { d = await call('waterYear', { fy }); }
+  catch (e) {
+    if (/ไม่รู้จักคำสั่ง/.test(e.message)) { $('#pane').innerHTML = '<div class="card empty">หน้านี้ใช้ได้หลังอัปเดตโค้ดหลังบ้าน (Core.gs v2.6) — ระหว่างนี้ดูยอดเติมน้ำของแต่ละเดือนได้ในรายงานประจำเดือน หัวข้อ 6</div>'; return; }
+    throw e;
+  }
+  const shown = d.months.filter(m => !m.future), max = Math.max(1, ...shown.map(m => m.tanks));
+  const kp = (l, v, sub, cls) => '<div class="card kpi ' + (cls || '') + '"><div class="l">' + l + '</div><div class="v">' + v + '</div><div class="d">' + sub + '</div></div>';
+  const cur = shown.find(m => m.current);
+  const bars = shown.map(m => '<div class="hb"><span>' + m.label + (m.current ? ' <span class="muted small">(ถึงวันนี้)</span>' : '') + '</span><div class="bar"><i style="width:' + (m.tanks / max * 100) + '%;background:#0891b2"></i></div><b>' + m.tanks + '</b></div>').join('');
+  const sumS = k => shown.reduce((a, m) => a + (m.byShift[k] || 0), 0);
+  const rows = shown.map(m => '<tr><td>' + m.label + '</td><td style="text-align:center">' + m.times + '</td><td style="text-align:center"><b>' + m.tanks + '</b></td><td style="text-align:center">' + m.byShift.N +
+    '</td><td style="text-align:center">' + m.byShift.M + '</td><td style="text-align:center">' + m.byShift.E + '</td></tr>').join('') +
+    '<tr><td><b>รวม</b></td><td style="text-align:center"><b>' + d.times + '</b></td><td style="text-align:center"><b>' + d.tanks + '</b></td><td style="text-align:center">' + sumS('N') + '</td><td style="text-align:center">' + sumS('M') + '</td><td style="text-align:center">' + sumS('E') + '</td></tr>';
+  const mi = d.months.map((m, i) => i).filter(i => !d.months[i].future);
+  const mat = d.places.length ? '<div class="tw" style="margin-top:10px"><table class="t"><tr><th>จุดบริการ</th>' + mi.map(i => '<th style="text-align:center">' + d.months[i].label.split(' ')[0] + '</th>').join('') + '<th style="text-align:center">รวม</th></tr>' +
+    d.places.map(q => '<tr><td>' + esc(q.name) + '</td>' + mi.map(i => '<td style="text-align:center">' + (q.byMonth[i] || '<span class="muted">·</span>') + '</td>').join('') + '<td style="text-align:center"><b>' + q.tanks + '</b></td></tr>').join('') + '</table></div>' : '';
+  $('#pane').innerHTML = '<div class="pane-hd"><h2>สรุปการเติมน้ำรายเดือน</h2><div class="row"><select class="in" style="width:auto" id="wFy" onchange="ST.wFy=Number(this.value);tabWsum()">' +
+    d.fys.map(y => '<option value="' + y + '"' + (y === d.fy ? ' selected' : '') + '>ปีงบประมาณ ' + y + '</option>').join('') + '</select>' +
+    '<button class="btn pri" onclick="previewReport({kind:\'water\',fy:' + d.fy + '})">' + ic('file') + 'ดูตัวอย่าง / พิมพ์ PDF</button></div></div>' +
+    '<div class="kpis">' + kp('ถังรวมทั้งปีงบ', d.tanks, d.times + ' ครั้ง · ' + thD(d.from, true) + ' – ' + thD(d.to, true), 'pri') +
+    kp('เดือนนี้', cur ? cur.tanks : '–', cur ? cur.times + ' ครั้ง (ถึงวันนี้)' : 'ไม่อยู่ในปีงบนี้') +
+    kp('เฉลี่ยต่อเดือน', d.avg == null ? '–' : d.avg, d.avgMonths ? 'จาก ' + d.avgMonths + ' เดือนที่ครบเดือน' : 'ยังไม่มีเดือนที่ครบเดือน') +
+    kp('เดือนสูงสุด', d.peak ? d.peak.tanks : '–', d.peak ? d.peak.label : 'ยังไม่มีข้อมูล') + '</div>' +
+    (d.times ? '<div class="g2"><div class="card"><h3>จำนวนถังต่อเดือน</h3>' + bars + '</div>' +
+      '<div class="card"><h3>แยกตามเวร (ถัง)</h3><div class="tw"><table class="t"><tr><th>เดือน</th><th style="text-align:center">ครั้ง</th><th style="text-align:center">ถัง</th><th style="text-align:center">ดึก</th><th style="text-align:center">เช้า</th><th style="text-align:center">บ่าย</th></tr>' + rows + '</table></div></div></div>' +
+      '<h3 class="sec" style="margin-top:16px">จำนวนถังรายจุดบริการ แยกตามเดือน</h3>' + mat
+      : '<div class="card empty" style="margin-top:10px">ยังไม่มีการเติมน้ำในปีงบประมาณ ' + d.fy + '</div>');
 }
 /* ---- จุดเติมน้ำ ---- */
 async function tabWater(list) {
